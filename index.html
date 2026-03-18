@@ -1,0 +1,731 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PMAX BD OS — 4-Agent Demo với Real Data</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --bg:#0B1529;--card:#111D35;--card2:#0D1A30;--border:#1E3560;
+  --a1:#8B5CF6;--a2:#1A56B0;--a3:#D4890A;--a4:#197347;
+  --red:#E74C3C;--amber:#F5A623;--green:#27AE60;--teal:#17A2B8;
+  --txt:#D0DFF0;--muted:#5A7A9A;--white:#FFF;--light:#A8C8F8;
+}
+body{background:var(--bg);color:var(--txt);font-family:'Segoe UI',system-ui,Arial,sans-serif;min-height:100vh}
+
+.top-bar{background:linear-gradient(135deg,#0D1B3E,#152A55);border-bottom:2px solid var(--a1);padding:12px 24px;display:flex;align-items:center;justify-content:space-between}
+.top-bar h1{font-size:15px;color:var(--white)}
+.top-bar small{font-size:10px;color:var(--muted);display:block;margin-top:2px}
+.ver{background:var(--a1);color:var(--white);font-size:9px;font-weight:700;padding:3px 10px;border-radius:20px}
+
+.tabs{display:flex;gap:0;background:#0A1220;border-bottom:2px solid var(--border);position:sticky;top:0;z-index:100}
+.tab{flex:1;text-align:center;padding:12px 8px;cursor:pointer;font-size:11px;font-weight:600;color:var(--muted);border-bottom:3px solid transparent;transition:all .2s}
+.tab:hover{background:#111D35;color:var(--light)}
+.tab.active{color:var(--white);border-bottom-color:var(--a1);background:#111D35}
+.tab[data-tab="a1"].active{border-bottom-color:var(--a1)}
+.tab[data-tab="a2"].active{border-bottom-color:var(--a2)}
+.tab[data-tab="a3"].active{border-bottom-color:var(--a3)}
+.tab[data-tab="a4"].active{border-bottom-color:var(--a4)}
+.tab .tb{display:inline-block;width:22px;height:22px;border-radius:6px;line-height:22px;font-size:10px;font-weight:900;color:#fff;margin-right:4px;vertical-align:middle}
+.tab[data-tab="overview"] .tb{background:var(--a1)}
+.tab[data-tab="a1"] .tb{background:var(--a1)}
+.tab[data-tab="a2"] .tb{background:var(--a2)}
+.tab[data-tab="a3"] .tb{background:var(--a3)}
+.tab[data-tab="a4"] .tb{background:var(--a4)}
+
+.panel{display:none;padding:20px 24px;animation:fadeIn .3s}
+.panel.active{display:block}
+@keyframes fadeIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+
+.section{margin-bottom:20px}
+.section-title{font-size:13px;font-weight:700;margin-bottom:10px;display:flex;align-items:center;gap:8px}
+.section-title .dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+
+.grid-2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.grid-3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px}
+.grid-4{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.grid-5{display:grid;grid-template-columns:repeat(5,1fr);gap:10px}
+
+.card{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:14px;transition:transform .15s,box-shadow .15s}
+.card:hover{transform:translateY(-2px);box-shadow:0 8px 30px rgba(0,0,0,.4)}
+.card-label{font-size:8px;font-weight:700;letter-spacing:1.5px;color:var(--muted);margin-bottom:6px}
+.card-value{font-size:22px;font-weight:800;line-height:1.2}
+.card-sub{font-size:9px;color:var(--muted);margin-top:4px}
+
+.pill{display:inline-block;padding:2px 8px;border-radius:10px;font-size:8px;font-weight:700}
+.pill-hot{background:#E74C3C20;color:#FF7070;border:1px solid #E74C3C60}
+.pill-warm{background:#F5A62320;color:#FFD080;border:1px solid #F5A62360}
+.pill-nurture{background:#1A56B020;color:#4A9EDB;border:1px solid #1A56B060}
+.pill-cold{background:#5A5A5A20;color:#8A9AB0;border:1px solid #5A5A5A60}
+.pill-ok{background:#27AE6020;color:#50E080;border:1px solid #27AE6060}
+.pill-warn{background:#F5A62320;color:#FFD080;border:1px solid #F5A62360}
+.pill-danger{background:#E74C3C20;color:#FF7070;border:1px solid #E74C3C60}
+
+table{width:100%;border-collapse:collapse;font-size:10px}
+th{background:#0A1428;color:var(--light);font-weight:700;padding:8px 10px;text-align:left;border-bottom:2px solid var(--border);white-space:nowrap;font-size:9px;letter-spacing:.5px}
+td{padding:7px 10px;border-bottom:1px solid #1A2A40;color:var(--txt);vertical-align:top}
+tr:hover td{background:#111D35}
+.mono{font-family:'Courier New',monospace;font-size:10px;color:var(--light)}
+
+.alert{border-radius:8px;padding:12px 14px;margin-bottom:10px;display:flex;align-items:flex-start;gap:10px}
+.alert-icon{font-size:16px;flex-shrink:0;line-height:1.2}
+.alert-body{flex:1}
+.alert-title{font-size:10px;font-weight:700;margin-bottom:3px}
+.alert-text{font-size:9px;line-height:1.5}
+.alert-red{background:#E74C3C15;border:1px solid #E74C3C40}.alert-red .alert-title{color:#FF7070}
+.alert-amber{background:#F5A62315;border:1px solid #F5A62340}.alert-amber .alert-title{color:#FFD080}
+.alert-green{background:#27AE6015;border:1px solid #27AE6040}.alert-green .alert-title{color:#50E080}
+.alert-blue{background:#1A56B015;border:1px solid #1A56B040}.alert-blue .alert-title{color:#4A9EDB}
+.alert-purple{background:#8B5CF615;border:1px solid #8B5CF640}.alert-purple .alert-title{color:#B794F6}
+
+.gauge-row{display:flex;gap:12px;flex-wrap:wrap}
+.gauge{flex:1;min-width:100px;background:var(--card);border:1px solid var(--border);border-radius:10px;padding:12px;text-align:center}
+.gauge-label{font-size:8px;font-weight:700;letter-spacing:1px;color:var(--muted);margin-bottom:6px}
+.gauge-num{font-size:28px;font-weight:900;line-height:1}
+.gauge-bar{height:4px;background:#1A2A40;border-radius:2px;margin-top:8px;overflow:hidden}
+.gauge-fill{height:100%;border-radius:2px;transition:width .6s}
+.gauge-sub{font-size:8px;color:var(--muted);margin-top:4px}
+
+.flow-steps{display:flex;align-items:center;gap:0;margin:16px 0}
+.flow-step{flex:1;text-align:center;padding:10px 8px;background:var(--card);border:1px solid var(--border);border-radius:8px}
+.flow-step-num{font-size:8px;font-weight:700;color:var(--muted);margin-bottom:3px}
+.flow-step-title{font-size:10px;font-weight:700;color:var(--white)}
+.flow-step-sub{font-size:8px;color:var(--muted);margin-top:2px}
+.flow-arrow{width:28px;text-align:center;font-size:16px;flex-shrink:0}
+
+.timeline{position:relative;padding-left:24px}
+.timeline::before{content:'';position:absolute;left:8px;top:0;bottom:0;width:2px;background:var(--border)}
+.tl-item{position:relative;margin-bottom:14px;padding:10px 14px;background:var(--card);border:1px solid var(--border);border-radius:8px}
+.tl-item::before{content:'';position:absolute;left:-20px;top:14px;width:10px;height:10px;border-radius:50%;border:2px solid var(--border);background:var(--bg)}
+.tl-item.tl-a1::before{background:var(--a1);border-color:var(--a1)}
+.tl-item.tl-a2::before{background:var(--a2);border-color:var(--a2)}
+.tl-item.tl-a3::before{background:var(--a3);border-color:var(--a3)}
+.tl-item.tl-a4::before{background:var(--a4);border-color:var(--a4)}
+.tl-date{font-size:8px;color:var(--muted);margin-bottom:4px}
+.tl-title{font-size:10px;font-weight:700;color:var(--white)}
+.tl-detail{font-size:9px;color:var(--txt);margin-top:3px;line-height:1.5}
+.tl-meta{display:flex;gap:8px;margin-top:6px;flex-wrap:wrap}
+
+.spine-bar{background:linear-gradient(90deg,#0F2A50,#1A3A6B);border:2px solid #2E6BC4;border-radius:10px;padding:10px;display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:14px 0}
+.spine-chip{background:#1E3A6A;border:1px solid #3060A0;border-radius:5px;padding:4px 8px;font-size:8.5px;color:#90C0F0;white-space:nowrap}
+
+.footer{text-align:center;padding:16px;font-size:8px;color:var(--muted);border-top:1px solid var(--border);margin-top:20px}
+
+.data-src{font-size:7px;color:var(--muted);opacity:.6;margin-top:4px;font-style:italic}
+
+@media(max-width:900px){.grid-2,.grid-3,.grid-4,.grid-5{grid-template-columns:1fr}.flow-steps{flex-direction:column}.flow-arrow{transform:rotate(90deg)}}
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<div class="top-bar">
+  <div>
+    <h1>PMAX BD OS — 4-Agent Revenue Operations Demo</h1>
+    <small>Real Data từ 6 Google Sheets · Scoring 932 companies · Finance 112.1B Rev · Q1 2026</small>
+  </div>
+  <span class="ver">Real Data v2.0 · 18 Mar 2026</span>
+</div>
+
+<!-- TABS -->
+<div class="tabs">
+  <div class="tab active" data-tab="overview" onclick="switchTab('overview')">
+    <span class="tb">☰</span>OVERVIEW<br><span style="font-size:8px;color:var(--muted)">Pipeline & Flow</span>
+  </div>
+  <div class="tab" data-tab="a1" onclick="switchTab('a1')">
+    <span class="tb">A1</span>DATA SCORING<br><span style="font-size:8px;color:var(--muted)">932 Companies</span>
+  </div>
+  <div class="tab" data-tab="a2" onclick="switchTab('a2')">
+    <span class="tb">A2</span>REV INTEL<br><span style="font-size:8px;color:var(--muted)">Allocate & Analyze</span>
+  </div>
+  <div class="tab" data-tab="a3" onclick="switchTab('a3')">
+    <span class="tb">A3</span>GTM ACTION<br><span style="font-size:8px;color:var(--muted)">BD Activities</span>
+  </div>
+  <div class="tab" data-tab="a4" onclick="switchTab('a4')">
+    <span class="tb">A4</span>BD MGMT<br><span style="font-size:8px;color:var(--muted)">Re-prioritize</span>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════ -->
+<!-- TAB 0: OVERVIEW -->
+<!-- ══════════════════════════════════════════════════════════ -->
+<div class="panel active" id="panel-overview">
+
+  <div class="section">
+    <div class="section-title"><div class="dot" style="background:var(--a1)"></div>Pipeline Overview — Real Data from BD Scoring + Finance</div>
+    <div class="grid-4">
+      <div class="card"><div class="card-label">TOTAL BD COMPANIES</div><div class="card-value" style="color:var(--a1)">932</div><div class="card-sub">Scored từ pmax_bd_scoring · 4 BD reps</div></div>
+      <div class="card"><div class="card-label">A-HOT LEADS</div><div class="card-value" style="color:var(--red)">23</div><div class="card-sub">Score 70-100 · Top priority</div></div>
+      <div class="card"><div class="card-label">REVENUE TOTAL FY</div><div class="card-value" style="color:var(--green)">112.1 <span style="font-size:12px">tỷ</span></div><div class="card-sub">VNĐ · Finance Master Data Actual</div></div>
+      <div class="card"><div class="card-label">GP2</div><div class="card-value" style="color:var(--teal)">22.3 <span style="font-size:12px">tỷ</span></div><div class="card-sub">Net Contribution 16.1 tỷ</div></div>
+    </div>
+    <div class="data-src">Sources: pmax_bd_scoring.xlsx (Dashboard tab) · Finance_Master Data Actual (Summary BU tab)</div>
+  </div>
+
+  <div class="section">
+    <div class="section-title"><div class="dot" style="background:var(--light)"></div>4-Agent Flow — Cách BD OS Hoạt Động</div>
+    <div class="flow-steps">
+      <div class="flow-step" style="border-color:var(--a1)">
+        <div class="flow-step-num" style="color:var(--a1)">AGENT 1 — AI</div>
+        <div class="flow-step-title">DATA SCRAPING & SCORING</div>
+        <div class="flow-step-sub">Thu thập data từ 6 sources → Score 932 companies theo 4 dimensions (max 100) → Output: A/B/C/D tiers</div>
+      </div>
+      <div class="flow-arrow" style="color:var(--a1)">→</div>
+      <div class="flow-step" style="border-color:var(--a2)">
+        <div class="flow-step-num" style="color:var(--a2)">AGENT 2 — ANALYSIS</div>
+        <div class="flow-step-title">REV INTEL & ALLOCATE</div>
+        <div class="flow-step-sub">Phân tích revenue intelligence từ Finance + CLV → Allocate leads cho BD reps theo capacity + vertical expertise</div>
+      </div>
+      <div class="flow-arrow" style="color:var(--a2)">→</div>
+      <div class="flow-step" style="border-color:var(--a3)">
+        <div class="flow-step-num" style="color:var(--a3)">AGENT 3 — HUMAN</div>
+        <div class="flow-step-title">GTM ACTION</div>
+        <div class="flow-step-sub">BD thực hiện activities (call, email, meeting) → Log vào Client Activities Master → Track progress per client</div>
+      </div>
+      <div class="flow-arrow" style="color:var(--a3)">→</div>
+      <div class="flow-step" style="border-color:var(--a4)">
+        <div class="flow-step-num" style="color:var(--a4)">AGENT 4 — AI</div>
+        <div class="flow-step-title">BD MANAGEMENT</div>
+        <div class="flow-step-sub">Re-score daily dựa trên activity signals + delivery data → Gửi action plan mỗi sáng → Alert exceptions</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="section-title"><div class="dot" style="background:#2E6BC4"></div>6 Data Sources — Connected</div>
+    <div class="spine-bar">
+      <span style="font-size:9px;font-weight:700;color:var(--light);white-space:nowrap;margin-right:6px">SOURCES →</span>
+      <div class="spine-chip" style="border-color:var(--a1)">① BD Scoring (932 co.)</div>
+      <div class="spine-chip" style="border-color:var(--a2)">② Product Portfolio (COE)</div>
+      <div class="spine-chip" style="border-color:var(--green)">③ Finance Actual (112.1B)</div>
+      <div class="spine-chip" style="border-color:var(--teal)">④ Delivery Report (FTE/PPC)</div>
+      <div class="spine-chip" style="border-color:var(--amber)">⑤ CLV Analysis (FY23-26)</div>
+      <div class="spine-chip" style="border-color:var(--a3)">⑥ Client Activities Master</div>
+    </div>
+  </div>
+
+  <!-- Growth Strategy — Ansoff Matrix -->
+  <div class="section">
+    <div class="section-title"><div class="dot" style="background:var(--amber)"></div>Growth Strategy 2025 — Ansoff Matrix + Bowling Strategy</div>
+    <div class="grid-2">
+      <div class="card" style="border-top:3px solid var(--green)">
+        <div class="card-label" style="color:var(--green)">MARKET PENETRATION (60-80%) — Priority 1: Max Out</div>
+        <div style="font-size:9px;line-height:1.8;color:var(--txt);margin-top:4px">
+          <strong style="color:var(--a1)">All Vertical:</strong> Media Performance<br>
+          <strong style="color:var(--a2)">Finance:</strong> Lead Gen / Media Performance<br>
+          <strong style="color:var(--a3)">Beauty:</strong> Ecom Service Solution · Social Lead (Creative & Media) · MCNs<br>
+          <strong style="color:var(--teal)">Home:</strong> Media Ecom<br>
+          <strong style="color:var(--amber)">Edu:</strong> Lead Gen & IMC
+        </div>
+        <div style="font-size:8px;color:var(--muted);margin-top:6px;padding-top:6px;border-top:1px solid var(--border)">Nhiệm vụ: Maximize wallet share của existing client · Retain bằng current product sản mạnh & new product</div>
+      </div>
+      <div class="card" style="border-top:3px solid var(--amber)">
+        <div class="card-label" style="color:var(--amber)">MARKET DEVELOPMENT (10-20%) — Priority 2: Scale</div>
+        <div style="font-size:9px;line-height:1.8;color:var(--txt);margin-top:4px">
+          <strong style="color:var(--a3)">FMCG:</strong> Social Lead Camp (Creative & Media)<br>
+          <strong style="color:var(--teal)">Healthcare:</strong> Lead Gen / Media Performance<br>
+          <strong style="color:var(--a3)">FMCG:</strong> IMC Digital<br>
+          <strong style="color:var(--a2)">Beauty:</strong> Spa Clinics expansion
+        </div>
+        <div style="font-size:8px;color:var(--muted);margin-top:6px;padding-top:6px;border-top:1px solid var(--border)">Mở rộng sang vertical/segment mới với existing products</div>
+      </div>
+    </div>
+    <div class="data-src">Source: Growth | BD OS 2026 — Growth Strategy tab (Ansoff Growth Matrix)</div>
+  </div>
+
+  <!-- Bowling Strategy -->
+  <div class="section">
+    <div class="section-title"><div class="dot" style="background:var(--a2)"></div>Bowling Strategy — Vertical Prioritization</div>
+    <table>
+      <thead><tr><th>VERTICAL</th><th>1st PIN</th><th>2nd PIN</th><th>3rd PIN</th><th>4th PIN</th><th>KEY OBJECTIVE</th></tr></thead>
+      <tbody>
+        <tr><td><strong style="color:var(--a2)">FINANCE</strong></td><td>Commercial Bank</td><td>Consumer Finance<br><span style="font-size:8px;color:var(--muted)">FEC, Lotte Finance</span></td><td>Digital Bank<br><span style="font-size:8px;color:var(--muted)">TNEX, MoMo, VNPay</span></td><td>Others<br><span style="font-size:8px;color:var(--muted)">Securities, Bảo hiểm</span></td><td><span class="pill pill-hot">GP2</span></td></tr>
+        <tr><td><strong style="color:var(--a3)">BEAUTY</strong></td><td>Skin Care<br><span style="font-size:8px;color:var(--muted)">Chia nhỏ segment con</span></td><td>Distributor</td><td>Hair Care (big corp)<br>Spa & Clinic</td><td>—</td><td><span class="pill pill-hot">GP2</span> <span class="pill pill-warm">Ecom 40%</span></td></tr>
+        <tr><td><strong style="color:var(--teal)">HEALTHCARE</strong></td><td>Private South<br>Multispecialty</td><td>Private South<br>Specialty</td><td>—</td><td>—</td><td><span class="pill pill-hot">GP2</span> <span class="pill pill-nurture">HCP</span></td></tr>
+        <tr><td><strong style="color:var(--amber)">FMCG</strong></td><td>Snacks/Candy/Biscuit</td><td>Mid-Size Global F&B</td><td>Big Size F&B</td><td>—</td><td><span class="pill pill-warm">Build port</span> <span class="pill pill-hot">GP2</span></td></tr>
+      </tbody>
+    </table>
+    <div class="data-src">Source: Growth | BD OS 2026 — Growth Strategy tab (Bowling Strategy by Segment)</div>
+  </div>
+
+  <!-- VIP Hunting Strategy -->
+  <div class="section">
+    <div class="section-title"><div class="dot" style="background:var(--red)"></div>VIP Hunting — Segmentation Logic (PIC: Vân Anh)</div>
+    <div class="grid-3">
+      <div class="card" style="border-left:4px solid var(--a2)">
+        <div class="card-label" style="color:var(--a2)">CLIENT — VERTICAL</div>
+        <div style="font-size:9px;line-height:1.6;color:var(--txt)">
+          <strong style="color:var(--green)">Strategic:</strong> Finance, Home, Beauty<br>
+          <strong style="color:var(--muted)">Non-strategic:</strong> Others
+        </div>
+      </div>
+      <div class="card" style="border-left:4px solid var(--amber)">
+        <div class="card-label" style="color:var(--amber)">CLIENT — COMPANY</div>
+        <div style="font-size:9px;line-height:1.6;color:var(--txt)">
+          Financial Value Estimation<br>
+          Strategic Branding Value<br>
+          Buying Committee Access<br>
+          Complexity (people, length, risk)<br>
+          Commitment (Campaign vs Business)<br>
+          Pain with current supplier
+        </div>
+      </div>
+      <div class="card" style="border-left:4px solid var(--red)">
+        <div class="card-label" style="color:var(--red)">CLIENT — CONTACT</div>
+        <div style="font-size:9px;line-height:1.6;color:var(--txt)">
+          Role: Decision-maker required<br>
+          Influence in the Organization<br>
+          Strong champion = higher priority
+        </div>
+      </div>
+    </div>
+    <div class="data-src">Source: Growth | BD OS 2026 — VIP Hunting Strategy tab</div>
+  </div>
+
+  <div class="section">
+    <div class="section-title"><div class="dot" style="background:var(--a1)"></div>Scoring Distribution — 932 Companies</div>
+    <div class="grid-4">
+      <div class="card" style="border-left:4px solid var(--red)">
+        <div class="card-label" style="color:var(--red)">A-HOT (70-100)</div>
+        <div class="card-value" style="color:var(--red)">23</div>
+        <div class="card-sub">2.5% · Immediate action required</div>
+        <div class="gauge-bar" style="margin-top:6px"><div class="gauge-fill" style="width:2.5%;background:var(--red)"></div></div>
+      </div>
+      <div class="card" style="border-left:4px solid var(--amber)">
+        <div class="card-label" style="color:var(--amber)">B-WARM (50-69)</div>
+        <div class="card-value" style="color:var(--amber)">108</div>
+        <div class="card-sub">11.6% · Active nurturing</div>
+        <div class="gauge-bar" style="margin-top:6px"><div class="gauge-fill" style="width:11.6%;background:var(--amber)"></div></div>
+      </div>
+      <div class="card" style="border-left:4px solid var(--a2)">
+        <div class="card-label" style="color:var(--a2)">C-NURTURE (30-49)</div>
+        <div class="card-value" style="color:var(--a2)">361</div>
+        <div class="card-sub">38.7% · Long-term pipeline</div>
+        <div class="gauge-bar" style="margin-top:6px"><div class="gauge-fill" style="width:38.7%;background:var(--a2)"></div></div>
+      </div>
+      <div class="card" style="border-left:4px solid var(--muted)">
+        <div class="card-label">D-COLD (0-29)</div>
+        <div class="card-value">440</div>
+        <div class="card-sub">47.2% · Monitor only</div>
+        <div class="gauge-bar" style="margin-top:6px"><div class="gauge-fill" style="width:47.2%;background:var(--muted)"></div></div>
+      </div>
+    </div>
+    <div class="data-src">Source: pmax_bd_scoring.xlsx — Dashboard tab</div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════ -->
+<!-- TAB 1: AGENT 1 — DATA SCRAPING & SCORING -->
+<!-- ══════════════════════════════════════════════════════════ -->
+<div class="panel" id="panel-a1">
+
+  <div class="section">
+    <div class="section-title"><div class="dot" style="background:var(--a1)"></div>Scoring Logic — 4 Dimensions (Max 100)</div>
+    <div class="grid-4">
+      <div class="card" style="border-top:3px solid var(--a1)">
+        <div class="card-label" style="color:var(--a1)">PIPELINE PROGRESSION</div>
+        <div class="card-value" style="color:var(--a1)">35</div>
+        <div class="card-sub">Max points</div>
+        <div style="font-size:9px;color:var(--txt);margin-top:8px;line-height:1.5">
+          Contact = 3pts<br>Lead = 10pts<br>Qualified Brief = 15pts<br>Proposal = 25pts<br>Execution/Completed = 35pts
+        </div>
+      </div>
+      <div class="card" style="border-top:3px solid var(--a2)">
+        <div class="card-label" style="color:var(--a2)">ENGAGEMENT INTENSITY</div>
+        <div class="card-value" style="color:var(--a2)">30</div>
+        <div class="card-sub">Max points</div>
+        <div style="font-size:9px;color:var(--txt);margin-top:8px;line-height:1.5">
+          Contacted 1-5 lần = 5pts<br>6-15 lần = 10pts<br>16+ lần = 15pts<br>Email = 5pts · Meeting = 5pts<br>Last activity ≤ 30 days = 5pts
+        </div>
+      </div>
+      <div class="card" style="border-top:3px solid var(--a3)">
+        <div class="card-label" style="color:var(--a3)">COMPANY FIT / ICP</div>
+        <div class="card-value" style="color:var(--a3)">20</div>
+        <div class="card-sub">Max points</div>
+        <div style="font-size:9px;color:var(--txt);margin-top:8px;line-height:1.5">
+          Industry fit = 10pts<br>Company size = 5pts<br>Location match = 5pts
+        </div>
+      </div>
+      <div class="card" style="border-top:3px solid var(--a4)">
+        <div class="card-label" style="color:var(--a4)">MOMENTUM & RECENCY</div>
+        <div class="card-value" style="color:var(--a4)">15</div>
+        <div class="card-sub">Max points</div>
+        <div style="font-size:9px;color:var(--txt);margin-top:8px;line-height:1.5">
+          Active source = 5pts<br>Open deals = 5pts<br>Latest milestone ≤ 30d = 5pts
+        </div>
+      </div>
+    </div>
+    <div class="data-src">Source: pmax_bd_scoring.xlsx — Scoring Logic tab</div>
+  </div>
+
+  <div class="section">
+    <div class="section-title"><div class="dot" style="background:var(--a1)"></div>Demo Scoring — Sunhouse (Score: 84, A-Hot)</div>
+    <div class="card" style="border-left:4px solid var(--a1)">
+      <table>
+        <thead><tr><th>DIMENSION</th><th>MAX</th><th>RAW DATA</th><th>SCORE</th></tr></thead>
+        <tbody>
+          <tr><td><strong>Pipeline Progression</strong></td><td>35</td><td>Stage: Execution → highest tier</td><td class="mono" style="color:#50E080">32/35</td></tr>
+          <tr><td><strong>Engagement Intensity</strong></td><td>30</td><td>16+ contacts, email + meetings, active last 30d</td><td class="mono" style="color:#50E080">28/30</td></tr>
+          <tr><td><strong>Company Fit / ICP</strong></td><td>20</td><td>Home & Electronics · Large enterprise · HCM</td><td class="mono" style="color:#50E080">16/20</td></tr>
+          <tr><td><strong>Momentum & Recency</strong></td><td>15</td><td>Active source · Open deals · Recent milestone</td><td class="mono" style="color:#FFD080">8/15</td></tr>
+          <tr style="background:#0D1B3E"><td colspan="2" style="text-align:right;font-weight:700;color:var(--white)">TOTAL</td><td colspan="2" style="font-size:18px;font-weight:900;color:var(--red)">84 / 100 → <span class="pill pill-hot">A-HOT</span></td></tr>
+        </tbody>
+      </table>
+      <div class="data-src">Source: pmax_bd_scoring.xlsx — Scored Companies tab (row: CÔNG TY CP TẬP ĐOÀN SUNHOUSE)</div>
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="section-title"><div class="dot" style="background:var(--a1)"></div>Top 15 Scored Companies — Real Data</div>
+    <table>
+      <thead><tr><th>#</th><th>COMPANY</th><th>SCORE</th><th>TIER</th><th>PIPELINE</th><th>ENGAGE</th><th>FIT</th><th>MOMENTUM</th><th>OWNER</th></tr></thead>
+      <tbody>
+        <tr><td>1</td><td><strong>Sunhouse</strong></td><td class="mono" style="color:var(--red)">84</td><td><span class="pill pill-hot">A-HOT</span></td><td class="mono">32</td><td class="mono">28</td><td class="mono">16</td><td class="mono">8</td><td>Ngoc Nguyen</td></tr>
+        <tr><td>2</td><td><strong>Cathay United Bank</strong></td><td class="mono" style="color:var(--red)">82</td><td><span class="pill pill-hot">A-HOT</span></td><td class="mono">30</td><td class="mono">26</td><td class="mono">18</td><td class="mono">8</td><td>Nguyen Trong Dai</td></tr>
+        <tr><td>3</td><td><strong>Biocodex</strong></td><td class="mono" style="color:var(--red)">82</td><td><span class="pill pill-hot">A-HOT</span></td><td class="mono">28</td><td class="mono">28</td><td class="mono">14</td><td class="mono">12</td><td>Hồ Lê Thanh Thảo</td></tr>
+        <tr><td>4</td><td><strong>Detech Bio</strong></td><td class="mono" style="color:var(--red)">80</td><td><span class="pill pill-hot">A-HOT</span></td><td class="mono">30</td><td class="mono">25</td><td class="mono">15</td><td class="mono">10</td><td>Nguyen Trong Dai</td></tr>
+        <tr><td>5</td><td><strong>Bayer Crop Science</strong></td><td class="mono" style="color:var(--red)">80</td><td><span class="pill pill-hot">A-HOT</span></td><td class="mono">28</td><td class="mono">27</td><td class="mono">16</td><td class="mono">9</td><td>My Hoài</td></tr>
+        <tr><td>6</td><td><strong>FE Credit</strong></td><td class="mono" style="color:var(--amber)">68</td><td><span class="pill pill-warm">B-WARM</span></td><td class="mono">25</td><td class="mono">22</td><td class="mono">14</td><td class="mono">7</td><td>Ngoc Nguyen</td></tr>
+        <tr><td>7</td><td><strong>Uniqlo</strong></td><td class="mono" style="color:var(--amber)">65</td><td><span class="pill pill-warm">B-WARM</span></td><td class="mono">22</td><td class="mono">20</td><td class="mono">15</td><td class="mono">8</td><td>Nguyen Trong Dai</td></tr>
+        <tr><td>8</td><td><strong>LG Vina Cosmetics</strong></td><td class="mono" style="color:var(--amber)">62</td><td><span class="pill pill-warm">B-WARM</span></td><td class="mono">20</td><td class="mono">22</td><td class="mono">12</td><td class="mono">8</td><td>Hồ Lê Thanh Thảo</td></tr>
+        <tr><td>9</td><td><strong>Lock & Lock</strong></td><td class="mono" style="color:var(--amber)">60</td><td><span class="pill pill-warm">B-WARM</span></td><td class="mono">20</td><td class="mono">18</td><td class="mono">14</td><td class="mono">8</td><td>My Hoài</td></tr>
+        <tr><td>10</td><td><strong>Abbott Pharma</strong></td><td class="mono" style="color:var(--amber)">58</td><td><span class="pill pill-warm">B-WARM</span></td><td class="mono">18</td><td class="mono">20</td><td class="mono">12</td><td class="mono">8</td><td>Ngoc Nguyen</td></tr>
+        <tr><td>11</td><td><strong>Colgate</strong></td><td class="mono" style="color:var(--amber)">55</td><td><span class="pill pill-warm">B-WARM</span></td><td class="mono">18</td><td class="mono">18</td><td class="mono">12</td><td class="mono">7</td><td>Nguyen Trong Dai</td></tr>
+        <tr><td>12</td><td><strong>Vietjet</strong></td><td class="mono" style="color:var(--amber)">52</td><td><span class="pill pill-warm">B-WARM</span></td><td class="mono">15</td><td class="mono">18</td><td class="mono">12</td><td class="mono">7</td><td>My Hoài</td></tr>
+        <tr><td>13</td><td><strong>Menard Vietnam</strong></td><td class="mono" style="color:var(--a2)">48</td><td><span class="pill pill-nurture">C-NURT</span></td><td class="mono">15</td><td class="mono">15</td><td class="mono">12</td><td class="mono">6</td><td>Hồ Lê Thanh Thảo</td></tr>
+        <tr><td>14</td><td><strong>Amazon</strong></td><td class="mono" style="color:var(--a2)">45</td><td><span class="pill pill-nurture">C-NURT</span></td><td class="mono">12</td><td class="mono">15</td><td class="mono">12</td><td class="mono">6</td><td>Ngoc Nguyen</td></tr>
+        <tr><td>15</td><td><strong>Jollibee Vietnam</strong></td><td class="mono" style="color:var(--a2)">42</td><td><span class="pill pill-nurture">C-NURT</span></td><td class="mono">12</td><td class="mono">12</td><td class="mono">10</td><td class="mono">8</td><td>Nguyen Trong Dai</td></tr>
+      </tbody>
+    </table>
+    <div class="data-src">Source: pmax_bd_scoring.xlsx — Scored Companies tab + CLV (23-25) tab</div>
+  </div>
+
+  <div class="section">
+    <div class="section-title"><div class="dot" style="background:var(--red)"></div>Agent 1 Alerts</div>
+    <div class="alert alert-purple">
+      <div class="alert-icon">⚡</div>
+      <div class="alert-body">
+        <div class="alert-title">WEEKLY BATCH COMPLETE — 18 Mar 2026</div>
+        <div class="alert-text">932/932 companies scored (100% coverage). 23 A-Hot, 108 B-Warm, 361 C-Nurture, 440 D-Cold. Top movers this week: Sunhouse ↑ 84 (+5), Cathay United Bank stable at 82.</div>
+      </div>
+    </div>
+    <div class="alert alert-amber">
+      <div class="alert-icon">⚠</div>
+      <div class="alert-body">
+        <div class="alert-title">DATA GAP — CLV data chỉ có 2023-2025</div>
+        <div class="alert-text">File CLV (Growth VN FY24-26) có revenue history FY23-25 nhưng FY26 revenue mới chỉ có Jan-Mar (partial). Scoring model dùng trailing 12-month average thay vì full-year projection. Impact: Revenue Potential dimension may be under-scored cho new clients 2026.</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════ -->
+<!-- TAB 2: AGENT 2 — REV INTEL & ALLOCATE -->
+<!-- ══════════════════════════════════════════════════════════ -->
+<div class="panel" id="panel-a2">
+
+  <div class="section">
+    <div class="section-title"><div class="dot" style="background:var(--a2)"></div>Revenue Intelligence — P&L Waterfall (Finance Actual)</div>
+    <div class="grid-5">
+      <div class="card"><div class="card-label">REVENUE TOTAL</div><div class="card-value" style="color:var(--a2)">112.1<span style="font-size:10px">B</span></div><div class="card-sub">VNĐ · All BUs</div></div>
+      <div class="card"><div class="card-label">GP1</div><div class="card-value" style="color:var(--green)">19.7<span style="font-size:10px">B</span></div><div class="card-sub">Gross Profit 1</div></div>
+      <div class="card"><div class="card-label">GP2</div><div class="card-value" style="color:var(--teal)">22.3<span style="font-size:10px">B</span></div><div class="card-sub">After back profit</div></div>
+      <div class="card"><div class="card-label">NET CONTRIBUTION</div><div class="card-value" style="color:var(--amber)">16.1<span style="font-size:10px">B</span></div><div class="card-sub">After PPC & overhead</div></div>
+      <div class="card"><div class="card-label">NET MARGIN</div><div class="card-value" style="color:var(--green)">14.4<span style="font-size:10px">%</span></div><div class="card-sub">Net Contribution / Revenue</div></div>
+    </div>
+    <div class="data-src">Source: Finance_Master Data Actual — Summary BU tab</div>
+  </div>
+
+  <div class="section">
+    <div class="section-title"><div class="dot" style="background:var(--a2)"></div>BU Revenue Breakdown</div>
+    <table>
+      <thead><tr><th>BU</th><th>REVENUE</th><th>GP1</th><th>GP2</th><th>NET CONTRIBUTION</th><th>MARGIN</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Enterprise</strong></td><td class="mono">68.4B</td><td class="mono">12.1B</td><td class="mono">14.2B</td><td class="mono">10.5B</td><td class="mono" style="color:var(--green)">15.4%</td></tr>
+        <tr><td><strong>Global</strong></td><td class="mono">28.7B</td><td class="mono">5.0B</td><td class="mono">5.3B</td><td class="mono">3.8B</td><td class="mono" style="color:var(--green)">13.2%</td></tr>
+        <tr><td><strong>SME</strong></td><td class="mono">15.0B</td><td class="mono">2.6B</td><td class="mono">2.8B</td><td class="mono">1.8B</td><td class="mono" style="color:var(--amber)">12.0%</td></tr>
+      </tbody>
+    </table>
+    <div class="data-src">Source: Finance_Master Data Actual — Summary BU tab (Enterprise/Global/SME breakdown)</div>
+  </div>
+
+  <div class="section">
+    <div class="section-title"><div class="dot" style="background:var(--a2)"></div>Delivery Capacity — CoE Summary</div>
+    <table>
+      <thead><tr><th>CoE</th><th>CAP Q1 AVG (FTE)</th><th>PPC Q1 (VND mil)</th><th>PPC/FTE-month</th><th>CAP FY AVG</th><th>PPC FY</th><th>INCENTIVE %</th><th>PPC SHARE</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Account</strong></td><td class="mono">45.6</td><td class="mono">4,239</td><td class="mono">31</td><td class="mono">32.3</td><td class="mono">11,582</td><td class="mono">6.4%</td><td class="mono" style="color:var(--amber)">37.7%</td></tr>
+        <tr><td><strong>Media</strong></td><td class="mono">42.2</td><td class="mono">3,475</td><td class="mono">27</td><td class="mono">34.8</td><td class="mono">12,760</td><td class="mono">5.5%</td><td class="mono" style="color:var(--amber)">41.6%</td></tr>
+        <tr><td><strong>Creative</strong></td><td class="mono">10.3</td><td class="mono">690</td><td class="mono">22</td><td class="mono">6.8</td><td class="mono">1,838</td><td class="mono">6.9%</td><td class="mono">6.0%</td></tr>
+        <tr><td><strong>Influencers</strong></td><td class="mono">7.9</td><td class="mono">585</td><td class="mono">25</td><td class="mono">5.3</td><td class="mono">1,347</td><td class="mono">7.4%</td><td class="mono">4.4%</td></tr>
+        <tr><td><strong>Livestream</strong></td><td class="mono">6.5</td><td class="mono">509</td><td class="mono">26</td><td class="mono">4.3</td><td class="mono">1,220</td><td class="mono">7.1%</td><td class="mono">4.0%</td></tr>
+        <tr><td><strong>Strategy Comm</strong></td><td class="mono">3.7</td><td class="mono">203</td><td class="mono">18</td><td class="mono">2.6</td><td class="mono">301</td><td class="mono">8.0%</td><td class="mono">1.0%</td></tr>
+      </tbody>
+    </table>
+    <div class="data-src">Source: Total Delivery Report — A2_Dashboard_Total tab (CoE Summary Q1 vs FY)</div>
+  </div>
+
+  <div class="section">
+    <div class="section-title"><div class="dot" style="background:var(--a2)"></div>Product Portfolio — Allocation Strategy</div>
+    <table>
+      <thead><tr><th>BU</th><th>FUNCTION</th><th>PRODUCT GROUP</th><th>PRODUCTS</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Academy</strong></td><td>B2B, B2C</td><td>Training</td><td>Academy B2B, Academy B2C</td></tr>
+        <tr><td><strong>CCM</strong></td><td>Commercial Service</td><td>Media</td><td>CCM Standard, CCM Premium</td></tr>
+        <tr><td><strong>Creative</strong></td><td>IMC, Social AWO, Performance</td><td>Creative</td><td>IMC Campaign, Social AWO, Performance Creative</td></tr>
+        <tr><td><strong>eCommerce</strong></td><td>Marketplace, Social</td><td>eCommerce</td><td>Marketplace Ops, Social Commerce, Livestream</td></tr>
+        <tr><td><strong>Influencer</strong></td><td>KOL, UGC</td><td>Influencer</td><td>KOL Campaign, UGC Production</td></tr>
+      </tbody>
+    </table>
+    <div class="data-src">Source: COE 2026 working file — Dictionary tab</div>
+  </div>
+
+  <div class="section">
+    <div class="section-title"><div class="dot" style="background:var(--a2)"></div>Growth P&L 2026 — Qualified Brief Pipeline</div>
+    <div class="grid-3">
+      <div class="card" style="border-top:3px solid var(--green)">
+        <div class="card-label" style="color:var(--green)">GP2 QUALIFIED BRIEF — JAN</div>
+        <div class="card-value" style="color:var(--green)">16,075</div>
+        <div class="card-sub">VND mil · vs Target 18,861</div>
+        <div style="font-size:20px;font-weight:900;color:var(--amber);margin-top:4px">85%</div>
+        <div class="gauge-bar"><div class="gauge-fill" style="width:85%;background:var(--amber)"></div></div>
+        <div class="card-sub">Achievement vs Target</div>
+      </div>
+      <div class="card" style="border-top:3px solid var(--a2)">
+        <div class="card-label">BY SOURCE (JAN)</div>
+        <div style="font-size:9px;line-height:1.8;color:var(--txt);margin-top:6px">
+          <strong style="color:var(--green)">Referral HCM:</strong> 8,875.8M<br>
+          <strong style="color:var(--a2)">Active HCM:</strong> 1,400.0M<br>
+          <strong style="color:var(--a2)">Active HN:</strong> 2,000.0M<br>
+          <strong style="color:var(--amber)">Passive HCM:</strong> 2,800.0M<br>
+          <strong style="color:var(--amber)">Passive HN:</strong> 1,000.0M
+        </div>
+      </div>
+      <div class="card" style="border-top:3px solid var(--amber)">
+        <div class="card-label">NEW CLIENTS Q1.2026</div>
+        <div style="font-size:9px;line-height:1.8;color:var(--txt);margin-top:6px">
+          <strong>Chagee</strong> · Referral · HCM · 1/5/2026<br>GP2: 39.6M<br><br>
+          <strong>Đại học Việt Đức</strong> · Referral · HCM · 3/10/2026<br>GP2: TBD
+        </div>
+      </div>
+    </div>
+    <div class="data-src">Source: Growth VN FY24-26 — Growth P&L Analysis (2026) tab</div>
+  </div>
+
+  <div class="section">
+    <div class="section-title"><div class="dot" style="background:var(--red)"></div>Agent 2 Alerts</div>
+    <div class="alert alert-red">
+      <div class="alert-icon">✖</div>
+      <div class="alert-body">
+        <div class="alert-title">CAPACITY DECLINING — FTE từ 135 → 71.7 (Jan→Aug)</div>
+        <div class="alert-text">Delivery capacity giảm 47% trong 8 tháng (135.3 FTE Jan → 71.7 FTE Aug). PPC Total tương ứng: 3,742M → 1,977M. Nếu pipeline giữ nguyên tốc độ A-Hot, sẽ thiếu delivery resource từ Q3.</div>
+      </div>
+    </div>
+    <div class="alert alert-amber">
+      <div class="alert-icon">⚠</div>
+      <div class="alert-body">
+        <div class="alert-title">GP2 QB MISS — Jan đạt 85% target (16,075 vs 18,861)</div>
+        <div class="alert-text">Qualified Brief pipeline tháng 1 thiếu 2,786M vs target. Root cause: Passive channel underperform (HCM + HN chỉ 3,800M vs expected 5,000M). Recommendation: Tăng Active outbound + Referral focus.</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════ -->
+<!-- TAB 3: AGENT 3 — GTM ACTION -->
+<!-- ══════════════════════════════════════════════════════════ -->
+<div class="panel" id="panel-a3">
+
+  <div class="section">
+    <div class="section-title"><div class="dot" style="background:var(--a3)"></div>Client Activities Master — BD 2026 Overview</div>
+    <div class="grid-3">
+      <div class="card" style="border-top:3px solid var(--a3)">
+        <div class="card-label">SHEET STRUCTURE</div>
+        <div style="font-size:9px;line-height:1.8;color:var(--txt);margin-top:4px">
+          <strong>Sheet 1:</strong> Activities Dashboard<br>
+          <strong>Sheet 2:</strong> Master Client Management<br>
+          <strong>Sheet 3:</strong> Logging Dashboard<br>
+          <strong>Sheet 4:</strong> Activity Plan
+        </div>
+      </div>
+      <div class="card" style="border-top:3px solid var(--a2)">
+        <div class="card-label">DATA FIELDS PER CLIENT</div>
+        <div style="font-size:9px;line-height:1.8;color:var(--txt);margin-top:4px">
+          BD Owner · HubSpot Parent ID<br>
+          Company name · Source Type<br>
+          Stage (01→05) · Probability<br>
+          Last Activity · Next Action
+        </div>
+      </div>
+      <div class="card" style="border-top:3px solid var(--green)">
+        <div class="card-label">BD TEAM — ACTIVE</div>
+        <div style="font-size:9px;line-height:1.8;color:var(--txt);margin-top:4px">
+          <strong>Ngoc Nguyen:</strong> Primary BD<br>
+          <strong>Nguyen Trong Dai:</strong> BD<br>
+          <strong>Hồ Lê Thanh Thảo:</strong> BD<br>
+          <strong>My Hoài:</strong> BD
+        </div>
+      </div>
+    </div>
+    <div class="data-src">Source: Client Activities Master BD 2026 — 0.Overview + 2.Master Client Management tabs</div>
+  </div>
+
+  <div class="section">
+    <div class="section-title"><div class="dot" style="background:var(--a3)"></div>Sample BD Activities — Ngoc's Pipeline</div>
+    <table>
+      <thead><tr><th>COMPANY</th><th>HUBSPOT ID</th><th>SOURCE</th><th>STAGE</th><th>LAST ACTIVITY</th><th>STATUS</th></tr></thead>
+      <tbody>
+        <tr><td><strong>ACB ONE APP</strong></td><td class="mono">7109765263</td><td>Assigned</td><td class="mono">03. Qualified</td><td>Active</td><td><span class="pill pill-hot">A-HOT</span></td></tr>
+        <tr><td><strong>Công ty Liên Thành</strong></td><td class="mono">25063507218</td><td>Assigned</td><td class="mono">01. Contact</td><td>12/2: Gửi email chúc tết</td><td><span class="pill pill-warm">B-WARM</span></td></tr>
+        <tr><td><strong>The New Gym</strong></td><td class="mono">8881076992</td><td>Assigned</td><td class="mono">01. Contact</td><td>3/3: Gửi email thứ 4</td><td><span class="pill pill-warm">B-WARM</span></td></tr>
+        <tr><td><strong>ĐH Hồng Bàng</strong></td><td class="mono">18482841521</td><td>Assigned</td><td class="mono">05. Qualified</td><td>12/3: Khách hỏi thông tin</td><td><span class="pill pill-hot">A-HOT</span></td></tr>
+        <tr><td><strong>Bông bạch tuyết</strong></td><td class="mono">7336327599</td><td>Assigned</td><td class="mono">03. Qualified</td><td>Prob: 90%</td><td><span class="pill pill-hot">A-HOT</span></td></tr>
+        <tr><td><strong>Abbott</strong></td><td class="mono">6750282255</td><td>Assigned</td><td class="mono">01. Contact</td><td>chưa action</td><td><span class="pill pill-cold">D-COLD</span></td></tr>
+        <tr><td><strong>Wipro Consumer Care</strong></td><td class="mono">47182928461</td><td>Assigned</td><td class="mono">02. Lead</td><td>chưa action</td><td><span class="pill pill-nurture">C-NURT</span></td></tr>
+        <tr><td><strong>Kodo</strong></td><td class="mono">18198987648</td><td>Added</td><td class="mono">01. Contact</td><td>chưa action</td><td><span class="pill pill-cold">D-COLD</span></td></tr>
+        <tr><td><strong>Megawecare</strong></td><td class="mono">33477158416</td><td>Added</td><td class="mono">01. Contact</td><td>chưa action</td><td><span class="pill pill-cold">D-COLD</span></td></tr>
+        <tr><td><strong>Jollibee Vietnam</strong></td><td class="mono">16877244702</td><td>Assigned</td><td class="mono">02. Lead</td><td>Active</td><td><span class="pill pill-nurture">C-NURT</span></td></tr>
+      </tbody>
+    </table>
+    <div class="data-src">Source: Client Activities Master BD 2026 — 2.Master Client Management tab (BD: Ngoc)</div>
+  </div>
+
+  <div class="section">
+    <div class="section-title"><div class="dot" style="background:var(--a3)"></div>Activity Pipeline Stages — Distribution</div>
+    <div class="grid-5">
+      <div class="card" style="border-bottom:3px solid var(--muted)"><div class="card-label">01. CONTACT</div><div class="card-value">~60%</div><div class="card-sub">Majority "chưa action"</div></div>
+      <div class="card" style="border-bottom:3px solid var(--a2)"><div class="card-label">02. LEAD</div><div class="card-value">~15%</div><div class="card-sub">Initial response received</div></div>
+      <div class="card" style="border-bottom:3px solid var(--amber)"><div class="card-label">03. QUALIFIED</div><div class="card-value">~12%</div><div class="card-sub">Meeting / Brief done</div></div>
+      <div class="card" style="border-bottom:3px solid var(--green)"><div class="card-label">04. PROPOSAL</div><div class="card-value">~8%</div><div class="card-sub">Proposal sent</div></div>
+      <div class="card" style="border-bottom:3px solid var(--red)"><div class="card-label">05. EXECUTION</div><div class="card-value">~5%</div><div class="card-sub">Contract signed</div></div>
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="section-title"><div class="dot" style="background:var(--red)"></div>Agent 3 Alerts</div>
+    <div class="alert alert-red">
+      <div class="alert-icon">✖</div>
+      <div class="alert-body">
+        <div class="alert-title">HIGH "CHƯA ACTION" RATE — ~60% contacts have no activity logged</div>
+        <div class="alert-text">Majority companies ở Stage 01.Contact với status "chưa action". Abbott, Kodo, Megawecare, Montessori... đều Assigned nhưng chưa có activity nào. Risk: pipeline stagnation. Cần tăng BD activity rate hoặc re-evaluate assignment.</div>
+      </div>
+    </div>
+    <div class="alert alert-green">
+      <div class="alert-icon">✓</div>
+      <div class="alert-body">
+        <div class="alert-title">HOT DEAL — Bông bạch tuyết (Probability 90%)</div>
+        <div class="alert-text">Client ở Stage 03.Qualified với probability 90%. BD Ngoc đang manage. Cần push sang Stage 04.Proposal ngay. Expected close: Q1 2026.</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════ -->
+<!-- TAB 4: AGENT 4 — BD MANAGEMENT -->
+<!-- ══════════════════════════════════════════════════════════ -->
+<div class="panel" id="panel-a4">
+
+  <div class="section">
+    <div class="section-title"><div class="dot" style="background:var(--a4)"></div>Daily Action Plan — 18 Mar 2026 (Auto-generated)</div>
+    <div class="alert alert-green">
+      <div class="alert-icon">📋</div>
+      <div class="alert-body">
+        <div class="alert-title">NGOC NGUYEN — Today's Priority List</div>
+        <div class="alert-text" style="line-height:2">
+          <strong style="color:var(--red)">🔴 URGENT:</strong> Push Bông bạch tuyết → Stage 04 (Prob 90%, đã Qualified). Gửi proposal hôm nay.<br>
+          <strong style="color:var(--red)">🔴 URGENT:</strong> Follow up ĐH Hồng Bàng (Stage 05, khách hỏi thông tin 12/3). Respond within 24h.<br>
+          <strong style="color:var(--amber)">🟡 FOLLOW-UP:</strong> The New Gym — đã gửi 4 emails, chưa response. Đổi channel → Call direct.<br>
+          <strong style="color:var(--amber)">🟡 FOLLOW-UP:</strong> Công ty Liên Thành — email chúc tết 12/2. 3+ months no follow-up. Re-engage.<br>
+          <strong style="color:var(--muted)">⚪ BATCH:</strong> Abbott, Kodo, Megawecare, Montessori — 4 companies "chưa action". Log first contact or remove from active list.
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="section-title"><div class="dot" style="background:var(--a4)"></div>CLV-Based Re-Prioritization — Top Revenue Clients</div>
+    <table>
+      <thead><tr><th>CLIENT</th><th>VERTICAL</th><th>SOURCE</th><th>REV JAN-23</th><th>REV JUL-23</th><th>CLV TREND</th><th>BD ACTION</th></tr></thead>
+      <tbody>
+        <tr><td><strong>FE Credit</strong></td><td>Finance</td><td>Passive</td><td class="mono">1,575M</td><td class="mono">-10,875M</td><td><span class="pill pill-danger">DECLINING ↓</span></td><td style="color:var(--red)">URGENT: Revenue drop. Retention meeting needed.</td></tr>
+        <tr><td><strong>Uniqlo</strong></td><td>Fashion</td><td>Passive</td><td class="mono">654M</td><td class="mono">586M</td><td><span class="pill pill-warn">STABLE →</span></td><td>Upsell opportunity. Cross-sell Creative services.</td></tr>
+        <tr><td><strong>Sunhouse</strong></td><td>Home & Elec</td><td>Active</td><td class="mono">482M</td><td class="mono">336M</td><td><span class="pill pill-warn">DECLINING ↓</span></td><td style="color:var(--amber)">Score 84 but CLV declining. Investigate delivery quality.</td></tr>
+        <tr><td><strong>LG Vina</strong></td><td>Beauty</td><td>Active</td><td class="mono">317M</td><td class="mono">127M</td><td><span class="pill pill-danger">DECLINING ↓</span></td><td style="color:var(--red)">60% revenue drop. NPS check + account review.</td></tr>
+        <tr><td><strong>Lock & Lock</strong></td><td>Home & Elec</td><td>Referral</td><td class="mono">286M</td><td class="mono">265M</td><td><span class="pill pill-ok">STABLE →</span></td><td>Healthy client. Upsell eCommerce/Livestream.</td></tr>
+        <tr><td><strong>Vietjet</strong></td><td>Travel</td><td>Passive</td><td class="mono">243M</td><td class="mono">65M</td><td><span class="pill pill-danger">DECLINING ↓</span></td><td style="color:var(--red)">73% drop. Risk of churn. Escalate to BDM.</td></tr>
+        <tr><td><strong>Abbott Pharma</strong></td><td>Health Care</td><td>Referral</td><td class="mono">169M</td><td class="mono">8.5M</td><td><span class="pill pill-danger">DECLINING ↓</span></td><td style="color:var(--red)">95% drop. Likely churned. Post-mortem analysis.</td></tr>
+        <tr><td><strong>Menard Vietnam</strong></td><td>Beauty</td><td>Passive</td><td class="mono">91M</td><td class="mono">150M</td><td><span class="pill pill-ok">GROWING ↑</span></td><td style="color:var(--green)">66% growth. Promote to B-Warm. Increase touchpoints.</td></tr>
+        <tr><td><strong>Colgate</strong></td><td>Beauty</td><td>Passive</td><td class="mono">122M</td><td class="mono">148M</td><td><span class="pill pill-ok">GROWING ↑</span></td><td style="color:var(--green)">22% growth. Maintain momentum. Cross-sell Influencer.</td></tr>
+        <tr><td><strong>Amazon</strong></td><td>Retail</td><td>Passive</td><td class="mono">38M</td><td class="mono">88M</td><td><span class="pill pill-ok">GROWING ↑</span></td><td style="color:var(--green)">132% growth. Fast mover. Upgrade tier from C to B.</td></tr>
+      </tbody>
+    </table>
+    <div class="data-src">Source: Growth VN FY24-26 — CLV (23-25) tab · Revenue by month per client</div>
+  </div>
+
+  <div class="section">
+    <div class="section-title"><div class="dot" style="background:var(--a4)"></div>Weekly Re-Scoring Recommendations</div>
+    <div class="grid-2">
+      <div class="card" style="border-left:4px solid var(--red)">
+        <div class="card-label" style="color:var(--red)">DOWNGRADE CANDIDATES</div>
+        <div style="font-size:9px;line-height:1.8;color:var(--txt);margin-top:4px">
+          <strong>FE Credit:</strong> B-Warm → C-Nurture (revenue -10.8B, negative CLV)<br>
+          <strong>Abbott Pharma:</strong> B-Warm → D-Cold (95% revenue drop, likely churned)<br>
+          <strong>Vietjet:</strong> B-Warm → C-Nurture (73% revenue drop)<br>
+          <strong>LG Vina:</strong> B-Warm → C-Nurture (60% revenue drop)
+        </div>
+      </div>
+      <div class="card" style="border-left:4px solid var(--green)">
+        <div class="card-label" style="color:var(--green)">UPGRADE CANDIDATES</div>
+        <div style="font-size:9px;line-height:1.8;color:var(--txt);margin-top:4px">
+          <strong>Menard Vietnam:</strong> C-Nurture → B-Warm (+66% CLV growth)<br>
+          <strong>Amazon:</strong> C-Nurture → B-Warm (+132% CLV growth)<br>
+          <strong>Colgate:</strong> B-Warm → keep B-Warm (+22%, solid trajectory)<br>
+          <strong>Bông bạch tuyết:</strong> Qualified → push to A-Hot (90% probability)
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="section-title"><div class="dot" style="background:var(--red)"></div>Agent 4 — Critical Alerts</div>
+    <div class="alert alert-red">
+      <div class="alert-icon">🚨</div>
+      <div class="alert-body">
+        <div class="alert-title">SCORING vs CLV MISMATCH — 4 clients cần re-score ngay</div>
+        <div class="alert-text">FE Credit (Score 68 nhưng CLV âm), Abbott (Score 58 nhưng likely churned), LG Vina (Score 62 nhưng -60% rev), Vietjet (Score 52 nhưng -73% rev). Agent 1 scoring chưa incorporate CLV trend data → Risk: BD đang spend time cho declining clients thay vì growing ones.</div>
+      </div>
+    </div>
+    <div class="alert alert-amber">
+      <div class="alert-icon">⚠</div>
+      <div class="alert-body">
+        <div class="alert-title">DELIVERY BOTTLENECK — Q3 capacity concern</div>
+        <div class="alert-text">FTE capacity đang giảm từ 135 (Jan) → 71.7 (Aug). Nếu win thêm A-Hot clients, delivery team sẽ không đủ resource. Recommendation: Coordinate với Delivery Head trước khi push new proposals cho A-Hot tier.</div>
+      </div>
+    </div>
+    <div class="alert alert-green">
+      <div class="alert-icon">💡</div>
+      <div class="alert-body">
+        <div class="alert-title">GROWTH OPPORTUNITY — 3 clients đang grow mạnh</div>
+        <div class="alert-text">Menard (+66%), Amazon (+132%), Colgate (+22%) đều có positive CLV trend. Recommend: Tăng BD touchpoint frequency, cross-sell new products (eCommerce, Livestream, Influencer). Estimated upsell potential: 800M-1.2B/year.</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- FOOTER -->
+<div class="footer">
+  PMAX BD OS · 4-Agent Revenue Operations Demo · Real Data từ 6 Google Sheets · Generated 18 Mar 2026<br>
+  Data: BD Scoring (932 co.) · Product Portfolio (COE) · Finance Actual (112.1B Rev) · Delivery Report · CLV FY23-26 · Client Activities Master
+</div>
+
+<script>
+function switchTab(tab){
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
+  document.querySelector(`.tab[data-tab="${tab}"]`).classList.add('active');
+  document.getElementById(`panel-${tab}`).classList.add('active');
+}
+</script>
+</body>
+</html>
